@@ -26,50 +26,299 @@ struct HomeView: View {
     @State private var errorText: String?
     @State private var showPrivacyDisclosure = false
     @State private var choosingServer = false
-
-    private var accent: Color { (AppTheme(rawValue: store.settings.appTheme) ?? .cyber).accent }
-
-    var body: some View {
+    @State private var pingMilliseconds: Int?
+    @State private var testingPing = false
+    @State    var body: some View {
         NavigationView {
-            VStack(spacing: 22) {
-                Spacer(minLength: 18)
-                Button(action: requestConnection) {
-                    ZStack {
-                        Circle().fill(vpn.isConnected ? Color.green : accent)
-                            .frame(width: 168, height: 168)
-                            .shadow(color: (vpn.isConnected ? Color.green : accent).opacity(0.35), radius: 22)
-                        Image(systemName: vpn.isConnected ? "power" : "bolt.fill")
-                            .font(.system(size: 58, weight: .bold)).foregroundColor(.white)
+            ZStack {
+                LinearGradient(
+                    colors: [Color(red: 0.035, green: 0.04, blue: 0.075), Color(red: 0.075, green: 0.075, blue: 0.13), Color(red: 0.035, green: 0.04, blue: 0.075)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .ignoresSafeArea()
+
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .trailing, spacing: 20) {
+                        HStack(alignment: .center) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("MOGHIMI")
+                                    .font(.system(size: 17, weight: .black, design: .rounded))
+                                    .tracking(2.2)
+                                    .foregroundColor(.white)
+                                Text("PRIVATE NETWORK / iOS")
+                                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                    .tracking(1.3)
+                                    .foregroundColor(Color.white.opacity(0.46))
+                            }
+                            Spacer()
+                            HStack(spacing: 7) {
+                                Circle().fill(vpn.isConnected ? Color(red: 0.51, green: 0.87, blue: 0.73) : (vpn.isBusy || choosingServer ? Color(red: 0.96, green: 0.73, blue: 0.43) : Color.white.opacity(0.38)))
+                                    .frame(width: 7, height: 7)
+                                Text(vpn.isConnected ? "LIVE" : (vpn.isBusy || choosingServer ? "CONNECTING" : "OFFLINE"))
+                                    .font(.system(size: 9, weight: .black, design: .monospaced))
+                                    .tracking(1)
+                                    .foregroundColor(.white.opacity(0.82))
+                            }
+                            .padding(.horizontal, 12).padding(.vertical, 9)
+                            .background(Color.white.opacity(0.055))
+                            .overlay(Capsule().stroke(Color.white.opacity(0.10), lineWidth: 1))
+                            .clipShape(Capsule())
+                        }
+                        .padding(.top, 14)
+
+                        VStack(spacing: 15) {
+                            Text("فضای اتصال تو")
+                                .font(.system(size: 25, weight: .black, design: .rounded))
+                                .foregroundColor(.white)
+                            ConnectionSignalOrb(
+                                tint: signalTint,
+                                symbol: protocolSymbol,
+                                isActive: vpn.isConnected || vpn.isBusy || choosingServer,
+                                size: 202
+                            )
+                            VStack(spacing: 6) {
+                                Text(choosingServer ? "در حال انتخاب بهترین مسیر…" : statusText)
+                                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                                    .foregroundColor(vpn.isConnected ? Color(red: 0.51, green: 0.87, blue: 0.73) : .white)
+                                Text(store.activeProfile?.name ?? "هنوز کانفیگی انتخاب نشده")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundColor(Color.white.opacity(0.68))
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                Text(protocolName)
+                                    .font(.system(size: 9, weight: .black, design: .monospaced))
+                                    .tracking(1.4)
+                                    .foregroundColor(signalTint)
+                                    .padding(.horizontal, 10).padding(.vertical, 5)
+                                    .background(signalTint.opacity(0.10))
+                                    .clipShape(Capsule())
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 15)
+                        .background(
+                            LinearGradient(
+                                colors: [Color(red: 0.13, green: 0.13, blue: 0.23), Color(red: 0.07, green: 0.09, blue: 0.16)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .overlay(RoundedRectangle(cornerRadius: 28).stroke(signalTint.opacity(0.24), lineWidth: 1))
+                        .clipShape(RoundedRectangle(cornerRadius: 28))
+
+                        Button(action: requestConnection) {
+                            HStack(spacing: 13) {
+                                ZStack {
+                                    Circle().fill(Color.white.opacity(0.20)).frame(width: 47, height: 47)
+                                    if vpn.isBusy || choosingServer {
+                                        ProgressView().tint(Color(red: 0.12, green: 0.10, blue: 0.20))
+                                    } else {
+                                        Image(systemName: vpn.isConnected ? "stop.fill" : "bolt.fill")
+                                            .font(.system(size: 19, weight: .black))
+                                            .foregroundColor(vpn.isConnected ? Color(red: 0.40, green: 0.10, blue: 0.18) : Color(red: 0.12, green: 0.10, blue: 0.20))
+                                    }
+                                }
+                                VStack(alignment: .trailing, spacing: 4) {
+                                    Text(vpn.isConnected ? "قطع اتصال" : (choosingServer ? "در حال یافتن مسیر…" : (vpn.isBusy ? "در حال برقراری تونل…" : "شروع اتصال امن")))
+                                        .font(.system(size: 18, weight: .black, design: .rounded))
+                                    Text(vpn.isConnected ? "تونل فعال است · برای توقف لمس کن" : "اتصال VPN واقعی با یک لمس")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .opacity(0.76)
+                                }
+                                Spacer(minLength: 0)
+                                Text(vpn.isConnected ? "LIVE" : (choosingServer ? "SCAN" : "GO"))
+                                    .font(.system(size: 10, weight: .black, design: .monospaced))
+                                    .tracking(1.1)
+                            }
+                            .foregroundColor(vpn.isConnected ? Color(red: 1, green: 0.84, blue: 0.87) : Color(red: 0.12, green: 0.10, blue: 0.20))
+                            .padding(.horizontal, 17)
+                            .frame(maxWidth: .infinity, minHeight: 82)
+                            .background(
+                                LinearGradient(
+                                    colors: vpn.isConnected
+                                        ? [Color(red: 0.37, green: 0.15, blue: 0.25), Color(red: 0.22, green: 0.12, blue: 0.23)]
+                                        : (vpn.isBusy || choosingServer
+                                            ? [Color(red: 0.43, green: 0.32, blue: 0.21), Color(red: 0.24, green: 0.19, blue: 0.29)]
+                                            : [Color(red: 0.91, green: 0.87, blue: 1.0), Color(red: 0.72, green: 0.64, blue: 1.0), Color(red: 0.57, green: 0.49, blue: 0.93)]),
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                            .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.24), lineWidth: 1))
+                            .clipShape(RoundedRectangle(cornerRadius: 22))
+                            .shadow(color: signalTint.opacity(0.22), radius: 20, y: 7)
+                        }
+                        .disabled((vpn.isBusy && !vpn.isConnected) || choosingServer)
+                        .accessibilityLabel(vpn.isConnected ? "قطع اتصال VPN" : "اتصال VPN")
+
+                        Button {
+                            Task { await refreshPing() }
+                        } label: {
+                            HStack(spacing: 12) {
+                                VStack(alignment: .trailing, spacing: 5) {
+                                    Text("پینگ واقعی / TCP RTT")
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundColor(.white.opacity(0.8))
+                                    Text(pingValueText)
+                                        .font(.system(size: 24, weight: .black, design: .rounded))
+                                        .foregroundColor(signalTint)
+                                    Text(pingDetailText)
+                                        .font(.system(size: 9, weight: .medium))
+                                        .foregroundColor(.white.opacity(0.48))
+                                }
+                                Spacer()
+                                ZStack {
+                                    Circle().fill(signalTint.opacity(0.12)).frame(width: 48, height: 48)
+                                    Circle().stroke(signalTint.opacity(0.38), lineWidth: 1).frame(width: 48, height: 48)
+                                    Image(systemName: testingPing ? "hourglass" : "waveform.path")
+                                        .font(.system(size: 18, weight: .bold))
+                                        .foregroundColor(signalTint)
+                                }
+                            }
+                            .padding(.horizontal, 16).padding(.vertical, 13)
+                            .background(LinearGradient(colors: [Color.white.opacity(0.09), Color.white.opacity(0.035)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .overlay(RoundedRectangle(cornerRadius: 18).stroke(signalTint.opacity(0.35), lineWidth: 1))
+                            .clipShape(RoundedRectangle(cornerRadius: 18))
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                        .disabled(!vpn.isConnected || testingPing || store.activeProfile?.proto == .wireguard)
+
+                        VStack(alignment: .trailing, spacing: 7) {
+                            Text("حریم خصوصی و دسترسی‌ها")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundColor(.white)
+                            Text("این برنامه Apple ID، رمز عبور یا اطلاعات iCloud را درخواست یا دریافت نمی‌کند. برای همگام‌سازی فقط کانفیگ‌های فعال از سرویس مقیمی دریافت می‌شوند. هنگام اتصال، ترافیک اینترنت از سرور انتخاب‌شده عبور می‌کند.")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundColor(.white.opacity(0.55))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(14)
+                        .background(Color.white.opacity(0.045))
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.08), lineWidth: 1))
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+
+                        if let errorText {
+                            Text(errorText)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(Color(red: 1, green: 0.48, blue: 0.50))
+                                .multilineTextAlignment(.trailing)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
                     }
+                    .padding(.horizontal, 19)
+                    .padding(.bottom, 30)
+                    .frame(maxWidth: 620)
+                    .frame(maxWidth: .infinity)
                 }
-                .disabled(vpn.isBusy || choosingServer)
-                .accessibilityLabel(vpn.isConnected ? "قطع اتصال VPN" : "اتصال VPN")
-                Text(choosingServer ? "در حال انتخاب بهترین سرور…" : statusText).font(.title3).bold()
-                Text(store.activeProfile?.name ?? "هنوز کانفیگی انتخاب نشده")
-                    .foregroundColor(.secondary).lineLimit(1)
-                VStack(alignment: .trailing, spacing: 6) {
-                    Text("حریم خصوصی و دسترسی‌ها").font(.subheadline).bold()
-                    Text("این برنامه Apple ID، رمز عبور یا اطلاعات iCloud را درخواست یا دریافت نمی‌کند. برای همگام‌سازی فقط کانفیگ‌های فعال از سرویس مقیمی دریافت می‌شوند. هنگام اتصال، ترافیک اینترنت از سرور انتخاب‌شده عبور می‌کند.")
-                        .font(.footnote).foregroundColor(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+
+                if showConnectedOverlay {
+                    ConnectedFullScreenOverlay(
+                        serverName: store.activeProfile?.name ?? "Moghimi V2Ray",
+                        protocolName: protocolName,
+                        pingText: pingValueText,
+                        tint: signalTint,
+                        onDismiss: { withAnimation(.easeOut(duration: 0.28)) { showConnectedOverlay = false } }
+                    )
+                    .transition(.opacity)
+                    .zIndex(5)
                 }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(14).background(Color.secondary.opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-                if let errorText {
-                    Text(errorText).font(.footnote).foregroundColor(.red)
-                        .multilineTextAlignment(.center).padding(.horizontal)
-                }
-                Spacer()
             }
-            .padding(.horizontal, 20).frame(maxWidth: .infinity)
-            .navigationTitle("مقیمی V2Ray").navigationBarTitleDisplayMode(.inline)
+            .navigationBarHidden(true)
         }
+        .preferredColorScheme(.dark)
         .alert("پیش از اتصال VPN", isPresented: $showPrivacyDisclosure) {
             Button("تأیید و ادامه") { acceptedPrivacy = true; startConnection() }
             Button("انصراف", role: .cancel) { }
         } message: {
             Text("با تأیید تو، iOS فقط ورودی VPN اختصاصی MoghimiV2Ray را ثبت می‌کند. برنامه هیچ VPN دیگری، تنظیم Wi‑Fi یا DNS دائمی آیفون را ویرایش یا حذف نمی‌کند. مسیر و DNS تونل فقط هنگام اتصال فعال‌اند و پس از قطع، متوقف می‌شوند. برنامه به Apple ID یا iCloud دسترسی ندارد.")
+        }
+        .onChange(of: vpn.status) { newStatus in
+            if newStatus == .connected {
+                withAnimation(.easeOut(duration: 0.35)) { showConnectedOverlay = true }
+                Task { await refreshPing() }
+                Task {
+                    try? await Task.sleep(nanoseconds: 4_200_000_000)
+                    if vpn.isConnected {
+                        withAnimation(.easeOut(duration: 0.35)) { showConnectedOverlay = false }
+                    }
+                }
+            } else if newStatus == .disconnected || newStatus == .invalid {
+                withAnimation(.easeOut(duration: 0.25)) { showConnectedOverlay = false }
+                pingMilliseconds = nil
+            }
+        }
+        .onChange(of: store.activeProfile?.id) { _ in
+            pingMilliseconds = nil
+            if vpn.isConnected { Task { await refreshPing() } }
+        }
+        .onAppear {
+            if vpn.isConnected { Task { await refreshPing() } }
+        }
+    }
+
+    private var protocolName: String {
+        store.activeProfile?.proto.rawValue.uppercased() ?? "VPN"
+    }
+
+    private var protocolSymbol: String {
+        switch store.activeProfile?.proto {
+        case .vless: return "V"
+        case .vmess: return "M"
+        case .trojan: return "T"
+        case .shadowsocks: return "S"
+        case .wireguard: return "W"
+        case .hysteria2: return "H"
+        case .tuic: return "Q"
+        case .anytls: return "A"
+        case .socks5: return "S"
+        case .http: return "H"
+        case .none: return "↯"
+        }
+    }
+
+    private var signalTint: Color {
+        guard vpn.isConnected, let latency = pingMilliseconds, latency >= 0 else {
+            return vpn.isBusy || choosingServer ? Color(red: 0.96, green: 0.73, blue: 0.43) : accent
+        }
+        if latency <= 90 { return Color(red: 0.51, green: 0.87, blue: 0.73) }
+        if latency <= 180 { return Color(red: 0.56, green: 0.83, blue: 0.96) }
+        if latency <= 260 { return Color(red: 0.96, green: 0.73, blue: 0.43) }
+        return Color(red: 1, green: 0.46, blue: 0.48)
+    }
+
+    private var pingValueText: String {
+        if testingPing { return "در حال سنجش…" }
+        if store.activeProfile?.proto == .wireguard { return "—" }
+        return pingMilliseconds.map { "\($0) ms" } ?? "—"
+    }
+
+    private var pingDetailText: String {
+        if store.activeProfile?.proto == .wireguard { return "تست TCP برای WireGuard قابل استفاده نیست" }
+        if !vpn.isConnected { return "پس از اتصال فعال می‌شود" }
+        if testingPing { return "در حال اندازه‌گیری زمان پاسخ" }
+        guard let latency = pingMilliseconds else { return "برای سنجش دوباره لمس کن" }
+        if latency <= 90 { return "کیفیت عالی · مسیر سریع" }
+        if latency <= 180 { return "کیفیت خوب · پایدار" }
+        if latency <= 260 { return "تأخیر متوسط" }
+        return "تأخیر بالا · مسیر کند"
+    }
+
+    @MainActor
+    private func refreshPing() async {
+        guard vpn.isConnected, let profile = store.activeProfile else { return }
+        guard profile.proto != .wireguard else {
+            pingMilliseconds = nil
+            return
+        }
+        testingPing = true
+        defer { testingPing = false }
+        let measured = await Pinger.tcp(host: profile.address, port: profile.port, timeout: 3)
+        guard vpn.isConnected, store.activeProfile?.id == profile.id else { return }
+        pingMilliseconds = measured >= 0 ? measured : nil
+    }
+ نمی‌کند. مسیر و DNS تونل فقط هنگام اتصال فعال‌اند و پس از قطع، متوقف می‌شوند. برنامه به Apple ID یا iCloud دسترسی ندارد.")
         }
     }
 
@@ -84,6 +333,7 @@ struct HomeView: View {
     }
 
     private func requestConnection() {
+        guard !choosingServer && !vpn.isBusy else { return }
         errorText = nil
         if vpn.isConnected { vpn.disconnect(); return }
         guard !store.profiles.isEmpty else {
@@ -132,6 +382,136 @@ struct HomeView: View {
             }
             do { try await vpn.connect() }
             catch { errorText = "اتصال برقرار نشد: \(error.localizedDescription)" }
+        }
+    }
+}
+
+
+private struct ConnectionSignalOrb: View {
+    let tint: Color
+    let symbol: String
+    let isActive: Bool
+    let size: CGFloat
+    @State private var rotates = false
+    @State private var breathes = false
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(tint.opacity(0.12), lineWidth: 1)
+                .frame(width: size + 42, height: size + 42)
+                .scaleEffect(breathes ? 1.06 : 0.93)
+                .animation(.easeInOut(duration: isActive ? 1.8 : 2.8).repeatForever(autoreverses: true), value: breathes)
+            Circle()
+                .trim(from: 0.05, to: 0.35)
+                .stroke(
+                    AngularGradient(colors: [tint.opacity(0.05), tint, Color.white.opacity(0.85)], center: .center),
+                    style: StrokeStyle(lineWidth: 3, lineCap: .round)
+                )
+                .frame(width: size + 18, height: size + 18)
+                .rotationEffect(.degrees(rotates ? 360 : 0))
+                .animation(.linear(duration: isActive ? 5.0 : 9.0).repeatForever(autoreverses: false), value: rotates)
+            Circle()
+                .fill(
+                    LinearGradient(
+                        colors: [tint.opacity(0.29), Color(red: 0.09, green: 0.10, blue: 0.18)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .frame(width: size * 0.72, height: size * 0.72)
+                .overlay(Circle().stroke(tint.opacity(0.66), lineWidth: 1.5))
+                .shadow(color: tint.opacity(0.30), radius: 25)
+            VStack(spacing: 5) {
+                Text(symbol)
+                    .font(.system(size: size * 0.22, weight: .black, design: .rounded))
+                    .foregroundColor(tint)
+                Text(isActive ? "SIGNAL ACTIVE" : "STANDBY")
+                    .font(.system(size: 7, weight: .black, design: .monospaced))
+                    .tracking(1.1)
+                    .foregroundColor(Color.white.opacity(0.62))
+            }
+        }
+        .frame(width: size + 42, height: size + 42)
+        .onAppear {
+            rotates = true
+            breathes = true
+        }
+    }
+}
+
+private struct ConnectedFullScreenOverlay: View {
+    let serverName: String
+    let protocolName: String
+    let pingText: String
+    let tint: Color
+    let onDismiss: () -> Void
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [Color(red: 0.025, green: 0.03, blue: 0.055), Color(red: 0.09, green: 0.075, blue: 0.15), Color(red: 0.025, green: 0.03, blue: 0.055)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .ignoresSafeArea()
+            VStack(spacing: 22) {
+                Spacer(minLength: 24)
+                Text("MOGHIMI  /  PRIVATE NETWORK")
+                    .font(.system(size: 9, weight: .black, design: .monospaced))
+                    .tracking(1.7)
+                    .foregroundColor(.white.opacity(0.42))
+                ConnectionSignalOrb(tint: tint, symbol: protocolGlyphFromName(protocolName), isActive: true, size: 222)
+                VStack(spacing: 9) {
+                    Text("اتصال امن برقرار شد")
+                        .font(.system(size: 27, weight: .black, design: .rounded))
+                        .foregroundColor(.white)
+                    Text(serverName)
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(tint)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                    HStack(spacing: 10) {
+                        Text(protocolName)
+                        Text("•")
+                        Text(pingText)
+                    }
+                    .font(.system(size: 10, weight: .black, design: .monospaced))
+                    .foregroundColor(tint)
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .background(tint.opacity(0.10))
+                    .overlay(Capsule().stroke(tint.opacity(0.30), lineWidth: 1))
+                    .clipShape(Capsule())
+                }
+                Spacer(minLength: 15)
+                Button(action: onDismiss) {
+                    Text("ادامه به برنامه")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .background(LinearGradient(colors: [tint.opacity(0.28), Color.white.opacity(0.07)], startPoint: .leading, endPoint: .trailing))
+                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(tint.opacity(0.55), lineWidth: 1))
+                        .clipShape(RoundedRectangle(cornerRadius: 18))
+                }
+                .padding(.bottom, 24)
+            }
+            .padding(.horizontal, 28)
+        }
+    }
+
+    private func protocolGlyphFromName(_ name: String) -> String {
+        switch name.uppercased() {
+        case "VLESS": return "V"
+        case "VMESS": return "M"
+        case "TROJAN": return "T"
+        case "SHADOWSOCKS": return "S"
+        case "WIREGUARD": return "W"
+        case "HYSTERIA2": return "H"
+        case "TUIC": return "Q"
+        case "ANYTLS": return "A"
+        case "SOCKS5": return "S"
+        case "HTTP": return "H"
+        default: return "↯"
         }
     }
 }
