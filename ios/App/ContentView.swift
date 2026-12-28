@@ -28,7 +28,9 @@ struct HomeView: View {
     @State private var choosingServer = false
     @State private var pingMilliseconds: Int?
     @State private var testingPing = false
-    @State    var body: some View {
+    @State private var showConnectedOverlay = false
+
+    var body: some View {
         NavigationView {
             ZStack {
                 LinearGradient(
@@ -317,9 +319,6 @@ struct HomeView: View {
         let measured = await Pinger.tcp(host: profile.address, port: profile.port, timeout: 3)
         guard vpn.isConnected, store.activeProfile?.id == profile.id else { return }
         pingMilliseconds = measured >= 0 ? measured : nil
-    }
- نمی‌کند. مسیر و DNS تونل فقط هنگام اتصال فعال‌اند و پس از قطع، متوقف می‌شوند. برنامه به Apple ID یا iCloud دسترسی ندارد.")
-        }
     }
 
     private var statusText: String {
