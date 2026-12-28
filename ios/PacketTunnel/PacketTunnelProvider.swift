@@ -49,6 +49,8 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         let ipv4 = NEIPv4Settings(addresses: ["198.18.0.1"], subnetMasks: ["255.255.255.0"])
         ipv4.includedRoutes = [NEIPv4Route.default()]
         settings.ipv4Settings = ipv4
+        // Route and DNS are scoped to this active Packet Tunnel only. This does
+        // not install a DNS profile or persist system-wide DNS/Wi-Fi preferences.
         settings.dnsSettings = NEDNSSettings(servers: ["1.1.1.1", "8.8.8.8"])
         settings.mtu = 1500
         return settings
