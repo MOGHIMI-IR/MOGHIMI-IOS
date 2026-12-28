@@ -1,5 +1,9 @@
 # iOS signing and Apple account setup
 
+## Beta package published by CI
+
+The iOS CI workflow publishes an unsigned test package to the repository's prereleases. The IPA is a build/package artifact only: it is **not installable directly on an iPhone** until it is signed with the owner's Apple Developer identity and matching provisioning profile. Do not remove this warning from release notes or the website.
+
 A developer identity must belong to the owner of the Moghimi app. Do not use another developer's certificate, borrowed Team ID, fake author signature, or a certificate embedded in source control.
 
 ## Required identifiers

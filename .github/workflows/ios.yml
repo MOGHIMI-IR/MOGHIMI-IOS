@@ -1,5 +1,8 @@
 name: iOS CI
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [main]
@@ -62,11 +65,25 @@ jobs:
           mkdir Payload
           cp -R "$APP" Payload/
           /usr/bin/ditto -c -k --sequesterRsrc --keepParent Payload MoghimiV2Ray-unsigned.ipa
-          ls -lh MoghimiV2Ray-unsigned.ipa
+          mv MoghimiV2Ray-unsigned.ipa MoghimiV2Ray-iOS_2.0.12-unsigned.ipa
+          shasum -a 256 MoghimiV2Ray-iOS_2.0.12-unsigned.ipa
+          ls -lh MoghimiV2Ray-iOS_2.0.12-unsigned.ipa
+
+      - name: Publish unsigned iOS beta release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: moghimi-ios-beta-${{ github.run_number }}
+          name: Moghimi V2Ray iOS Beta 2.0.12 (Build ${{ github.run_number }})
+          prerelease: true
+          make_latest: false
+          generate_release_notes: true
+          files: ios/MoghimiV2Ray-iOS_2.0.12-unsigned.ipa
+          fail_on_unmatched_files: true
 
       - name: Upload unsigned build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MoghimiV2Ray-iOS-unsigned
-          path: ios/MoghimiV2Ray-unsigned.ipa
+          name: MoghimiV2Ray-iOS-Beta-unsigned
+          path: ios/MoghimiV2Ray-iOS_2.0.12-unsigned.ipa
           retention-days: 30

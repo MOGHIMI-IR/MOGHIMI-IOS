@@ -2,6 +2,11 @@
 
 نسخه بومی iOS برنامه مقیمی V2Ray؛ این مخزن کاملاً مستقل از پروژه اندروید است.
 
+## دریافت نسخهٔ بتا
+- صفحهٔ انتشارهای iOS: [Moghimi V2Ray iOS Beta Releases](https://github.com/MOGHIMI-IR/MOGHIMI-IOS/releases)
+- خروجی CI با پسوند IPA برای بررسی و آزمایش بسته‌بندی ساخته می‌شود؛ این خروجی unsigned است و **به‌تنهایی روی آیفون نصب نمی‌شود**.
+- نصب واقعی نیازمند امضای معتبر با حساب Apple Developer مالک برنامه، قابلیت Network Extension و provisioning profile متناسب است. راهنما: [SIGNING.md](SIGNING.md).
+
 ## وضعیت فعلی
 - پایه برنامه با SwiftUI و افزونه اختصاصی Apple Network Extension نوشته شده است.
 - حداقل نسخه هدف iOS 15 است؛ هدف استفاده از یک نسخه واحد برای آیفون 13 به بعد.
@@ -27,7 +32,7 @@
 جزئیات در [سیاست حریم خصوصی](PrivacyPolicy.md) آمده است.
 
 ## بیلد و امضا
-گردش‌کار **iOS CI** در GitHub Actions سورس را روی macOS کامپایل می‌کند و خروجی unsigned برای بررسی ساخت می‌سازد. این خروجی امضای معتبر ندارد و برای نصب و استفاده واقعی VPN روی آیفون کافی نیست.
+گردش‌کار **iOS CI** در GitHub Actions سورس را روی macOS کامپایل می‌کند و بستهٔ آزمایشی IPA را در GitHub Releases منتشر می‌کند. این IPA امضای معتبر ندارد؛ انتشار بتا به معنی نصب‌پذیری مستقیم نیست و برای نصب و استفادهٔ واقعی VPN روی آیفون کافی نیست.
 
 برای نصب روی دستگاه واقعی یا انتشار، باید حساب Apple Developer خودت مجوز Network Extension و App Group را برای شناسه‌های این پروژه فعال کند و با گواهی و provisioning profile متعلق به همان حساب امضا انجام شود. هیچ گواهی یا هویت ساختگی در پروژه قرار داده نشده است.
 
@@ -43,7 +48,7 @@
 - `ios/App`: رابط، مدل‌ها، parser و همگام‌سازی Supabase
 - `ios/PacketTunnel`: افزونه شبکه برای ایجاد تونل VPN
 - `ios/Shared`: شناسه‌ها و داده‌های مشترک اپ و افزونه
-- `.github/workflows/ios.yml`: بیلد unsigned برای بررسی CI
+- `.github/workflows/ios.yml`: ساخت و انتشار IPA بتای unsigned برای بررسی CI
 - `.github/workflows/ios-signed.yml`: بیلد امضاشده پس از تنظیم Secretهای حساب خودت
 
 ## وضعیت تست
